@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Ödeme Başarılı</title>
+<style>
+  body { font-family: -apple-system, Segoe UI, Roboto, Arial, sans-serif; background:#0f1115; color:#eaeaea; display:flex; align-items:center; justify-content:center; min-height:100vh; margin:0; }
+  .kutu { text-align:center; background:#171a21; padding:40px 32px; border-radius:14px; border:1px solid #242833; max-width:380px; }
+  .ikon { font-size:48px; margin-bottom:12px; }
+  h1 { font-size:20px; margin:0 0 8px; }
+  p { color:#9aa0ab; font-size:14px; }
+  a.buton { display:inline-block; margin-top:18px; background:#4f7cff; color:white; text-decoration:none; padding:11px 22px; border-radius:8px; font-weight:600; font-size:14px; }
+</style>
+</head>
+<body>
+  <div class="kutu">
+    <div class="ikon">✅</div>
+    <h1>Ödeme Başarılı</h1>
+    <p>{{ arama_hakki }} arama hakkı hesabınıza tanımlandı. Güncel bakiyeniz: <b>{{ yeni_bakiye }}</b> kredi.</p>
+    <a class="buton" href="/">Panele Dön</a>
+  </div>
+</body>
+</html>

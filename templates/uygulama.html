@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FiyatFişi - Hesabım</title>
+<style>
+  :root { --bg:#0f1115; --card:#171a21; --accent:#4f7cff; --text:#eaeaea; --muted:#9aa0ab; --ok:#2ecc71; --err:#ff5c5c; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, Segoe UI, Roboto, Arial, sans-serif; background:var(--bg); color:var(--text); min-height:100vh; padding:32px 16px; }
+  .wrap { max-width: 480px; margin: 0 auto; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  p.sub { color: var(--muted); margin-top:0; margin-bottom:24px; font-size:14px; }
+  .card { background: var(--card); border-radius: 14px; padding: 20px; margin-bottom: 16px; border: 1px solid #242833; }
+  .hidden { display:none !important; }
+  input { width:100%; padding:11px 12px; border-radius:8px; border:1px solid #2a2f3a; background:#10131a; color:var(--text); font-size:14px; margin-bottom:10px; }
+  button { width:100%; padding:12px; border-radius:8px; border:none; background:var(--accent); color:white; font-size:14px; font-weight:600; cursor:pointer; }
+  button:hover { opacity:0.9; }
+  button.secondary { background:transparent; border:1px solid #2a2f3a; color:var(--text); margin-top:6px; }
+  .paket { display:flex; justify-content:space-between; align-items:center; padding:14px; border-radius:10px; border:1px solid #2a2f3a; margin-bottom:10px; cursor:pointer; transition: 0.15s; }
+  .paket:hover { border-color: var(--accent); }
+  .paket.secili { border-color: var(--accent); background: #1b2030; }
+  .paket .ad { font-weight:600; font-size:15px; }
+  .paket .detay { color:var(--muted); font-size:12.5px; }
+  .paket .fiyat { font-weight:700; font-size:16px; color: var(--accent); }
+  .bakiye { display:flex; justify-content:space-between; align-items:center; }
+  .bakiye .sayi { font-size:28px; font-weight:700; }
+  .hata { color: var(--err); font-size:13px; margin-top:4px; }
+  .ok { color: var(--ok); font-size:13px; margin-top:4px; }
+  .kucuk { font-size:12px; color:var(--muted); text-align:center; margin-top:10px;}
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>FiyatFişi <span style="color:var(--muted); font-weight:400;">— Hesabım</span></h1>
+  <p class="sub" style="margin-top:-18px;"><a href="/" style="color:var(--accent);">← Ana sayfaya dön</a></p>
+  <p class="sub">Arama kredisi satın alın, ürün fotoğrafı yükleyip fiyat raporu alın.</p>
+
+  <!-- GİRİŞ / KAYIT -->
+  <div id="giris-bolumu" class="card">
+    <div id="giris-formu">
+      <input id="giris-email" type="email" placeholder="E-posta">
+      <input id="giris-sifre" type="password" placeholder="Şifre">
+      <button onclick="girisYap()">Giriş Yap</button>
+      <button class="secondary" onclick="kayitFormGoster()">Hesabım yok, kayıt ol</button>
+      <div id="giris-hata" class="hata"></div>
+    </div>
+    <div id="kayit-formu" class="hidden">
+      <input id="kayit-ad" type="text" placeholder="Ad Soyad">
+      <input id="kayit-email" type="email" placeholder="E-posta">
+      <input id="kayit-sifre" type="password" placeholder="Şifre (en az 6 karakter)">
+      <button onclick="kayitOl()">Kayıt Ol</button>
+      <button class="secondary" onclick="girisFormGoster()">Zaten hesabım var</button>
+      <div id="kayit-hata" class="hata"></div>
+    </div>
+  </div>
+
+  <!-- KULLANICI PANELİ -->
+  <div id="panel" class="hidden">
+    <div class="card bakiye">
+      <div>
+        <div style="color:var(--muted); font-size:13px;">Hoş geldin, <span id="kullanici-ad"></span></div>
+        <div class="sayi"><span id="kredi-bakiye">0</span> kredi</div>
+      </div>
+      <button class="secondary" style="width:auto; padding:8px 14px;" onclick="cikisYap()">Çıkış</button>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:600; margin-bottom:10px;">Paket Seç</div>
+      <div id="paket-listesi"></div>
+      <button onclick="odemeyeGec()">Satın Al ve Öde</button>
+      <div id="odeme-hata" class="hata"></div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:600; margin-bottom:10px;">Ürün Fotoğrafı ile Ara (1 kredi)</div>
+      <input id="urun-foto" type="file" accept="image/*">
+      <button onclick="urunAra()">Analiz Et</button>
+      <div id="arama-sonuc"></div>
+    </div>
+  </div>
+
+  <div class="kucuk">Ödemeler iyzico altyapısı ile güvence altındadır. Kart bilgileriniz bu sitede saklanmaz.</div>
+</div>
+
+<script>
+const API_BASE = window.location.origin; // aynı sunucu üzerinden servis ediliyorsa
+
+let token = localStorage.getItem("token") || null;
+let secilenPaket = null;
+
+function kayitFormGoster() {
+  document.getElementById("giris-formu").classList.add("hidden");
+  document.getElementById("kayit-formu").classList.remove("hidden");
+}
+function girisFormGoster() {
+  document.getElementById("kayit-formu").classList.add("hidden");
+  document.getElementById("giris-formu").classList.remove("hidden");
+}
+
+async function girisYap() {
+  const email = document.getElementById("giris-email").value.trim();
+  const sifre = document.getElementById("giris-sifre").value;
+  const hataEl = document.getElementById("giris-hata");
+  hataEl.textContent = "";
+  try {
+    const r = await fetch(`${API_BASE}/api/giris`, {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({email, sifre})
+    });
+    const d = await r.json();
+    if (!r.ok) { hataEl.textContent = d.hata || "Giriş başarısız."; return; }
+    token = d.token;
+    localStorage.setItem("token", token);
+    panelGoster(d.kullanici);
+  } catch (e) { hataEl.textContent = "Sunucuya bağlanılamadı."; }
+}
+
+async function kayitOl() {
+  const ad_soyad = document.getElementById("kayit-ad").value.trim();
+  const email = document.getElementById("kayit-email").value.trim();
+  const sifre = document.getElementById("kayit-sifre").value;
+  const hataEl = document.getElementById("kayit-hata");
+  hataEl.textContent = "";
+  try {
+    const r = await fetch(`${API_BASE}/api/kayit`, {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({email, sifre, ad_soyad})
+    });
+    const d = await r.json();
+    if (!r.ok) { hataEl.textContent = d.hata || "Kayıt başarısız."; return; }
+    token = d.token;
+    localStorage.setItem("token", token);
+    panelGoster(d.kullanici);
+  } catch (e) { hataEl.textContent = "Sunucuya bağlanılamadı."; }
+}
+
+function cikisYap() {
+  localStorage.removeItem("token");
+  token = null;
+  document.getElementById("panel").classList.add("hidden");
+  document.getElementById("giris-bolumu").classList.remove("hidden");
+}
+
+function panelGoster(kullanici) {
+  document.getElementById("giris-bolumu").classList.add("hidden");
+  document.getElementById("panel").classList.remove("hidden");
+  document.getElementById("kullanici-ad").textContent = kullanici.ad_soyad || kullanici.email;
+  document.getElementById("kredi-bakiye").textContent = kullanici.kredi_bakiye;
+  paketleriYukle();
+}
+
+async function paketleriYukle() {
+  const r = await fetch(`${API_BASE}/api/paketler`);
+  const d = await r.json();
+  const liste = document.getElementById("paket-listesi");
+  liste.innerHTML = "";
+  const baslikMap = {paket_20: "Başlangıç", paket_50: "Standart", paket_100: "Pro"};
+  const urlParams = new URLSearchParams(window.location.search);
+  const onSeciliKod = urlParams.get("paket");
+
+  Object.entries(d.paketler).forEach(([kod, p]) => {
+    const div = document.createElement("div");
+    div.className = "paket";
+    div.dataset.kod = kod;
+    div.innerHTML = `
+      <div>
+        <div class="ad">${baslikMap[kod] || kod} — ${p.arama_hakki} arama</div>
+        <div class="detay">${(p.fiyat_tl / p.arama_hakki).toFixed(0)} TL / arama</div>
+      </div>
+      <div class="fiyat">${p.fiyat_tl.toLocaleString('tr-TR')} TL</div>
+    `;
+    div.onclick = () => {
+      document.querySelectorAll(".paket").forEach(el => el.classList.remove("secili"));
+      div.classList.add("secili");
+      secilenPaket = kod;
+    };
+    if (kod === onSeciliKod) {
+      div.classList.add("secili");
+      secilenPaket = kod;
+    }
+    liste.appendChild(div);
+  });
+
+  if (onSeciliKod) {
+    document.getElementById("paket-listesi").scrollIntoView({behavior: "smooth", block: "center"});
+  }
+}
+
+async function odemeyeGec() {
+  const hataEl = document.getElementById("odeme-hata");
+  hataEl.textContent = "";
+  if (!secilenPaket) { hataEl.textContent = "Lütfen bir paket seçin."; return; }
+  try {
+    const r = await fetch(`${API_BASE}/api/odeme/baslat`, {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "Authorization": `Bearer ${token}`},
+      body: JSON.stringify({paket_kodu: secilenPaket})
+    });
+    const d = await r.json();
+    if (!r.ok) { hataEl.textContent = d.hata || "Ödeme başlatılamadı."; return; }
+
+    if (d.paymentPageUrl) {
+      // iyzico'nun barındırdığı ödeme sayfasına yönlendir
+      window.location.href = d.paymentPageUrl;
+    } else if (d.checkoutFormContent) {
+      // checkoutFormContent bir <script> bloğudur; sayfaya gömülüp çalıştırılır
+      const container = document.createElement("div");
+      container.innerHTML = d.checkoutFormContent;
+      document.body.appendChild(container);
+    } else {
+      hataEl.textContent = "Ödeme sayfası alınamadı.";
+    }
+  } catch (e) { hataEl.textContent = "Sunucuya bağlanılamadı."; }
+}
+
+async function urunAra() {
+  const dosyaInput = document.getElementById("urun-foto");
+  const sonucEl = document.getElementById("arama-sonuc");
+  sonucEl.innerHTML = "";
+  if (!dosyaInput.files.length) { sonucEl.innerHTML = '<div class="hata">Lütfen bir fotoğraf seçin.</div>'; return; }
+
+  const formData = new FormData();
+  formData.append("foto", dosyaInput.files[0]);
+
+  sonucEl.innerHTML = '<div class="kucuk">Analiz ediliyor, birkaç saniye sürebilir...</div>';
+  try {
+    const r = await fetch(`${API_BASE}/api/urun-ara`, {
+      method: "POST",
+      headers: {"Authorization": `Bearer ${token}`},
+      body: formData
+    });
+    const d = await r.json();
+    if (!r.ok) { sonucEl.innerHTML = `<div class="hata">${d.hata || "Analiz başarısız."}</div>`; return; }
+    document.getElementById("kredi-bakiye").textContent = d.kalan_kredi;
+    sonucEl.innerHTML = `
+      <div class="ok">${d.urun.marka || ""} ${d.urun.urun_adi || ""} analiz edildi.</div>
+      <a href="${API_BASE}${d.pdf_indirme_linki}" target="_blank">PDF Raporu Görüntüle / İndir</a>
+    `;
+  } catch (e) { sonucEl.innerHTML = '<div class="hata">Sunucuya bağlanılamadı.</div>'; }
+}
+
+// Sayfa yüklendiğinde token varsa otomatik giriş kontrolü
+(async function init() {
+  if (token) {
+    try {
+      const r = await fetch(`${API_BASE}/api/profil`, { headers: {"Authorization": `Bearer ${token}`} });
+      if (r.ok) {
+        const d = await r.json();
+        panelGoster(d.kullanici);
+        return;
+      }
+    } catch (e) {}
+  }
+})();
+</script>
+</body>
+</html>
